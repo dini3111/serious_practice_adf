@@ -1,0 +1,16 @@
+{
+	"name": "seriouspracticeadf",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "eastus",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "0915c463-ff99-4aae-b404-dfa42d6b154f",
+		"tenantId": "eac0b9f1-240c-47a7-b630-d9e1921b98df"
+	}
+}
