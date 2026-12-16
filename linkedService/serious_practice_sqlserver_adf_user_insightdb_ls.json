@@ -1,0 +1,22 @@
+{
+	"name": "serious_practice_sqlserver_adf_user_insightdb_ls",
+	"type": "Microsoft.DataFactory/factories/linkedservices",
+	"properties": {
+		"description": "This linked service is connected with on premises sql server db on DINIASUS laptop with adf_user username and insigt database",
+		"annotations": [],
+		"type": "SqlServer",
+		"typeProperties": {
+			"server": ".\\SQLEXPRESS",
+			"database": "insight",
+			"encrypt": "mandatory",
+			"trustServerCertificate": true,
+			"authenticationType": "SQL",
+			"userName": "adf_user",
+			"encryptedCredential": "eyJDcmVkZW50aWFsSWQiOiI0ODEyZWY2NS00NjA2LTQ2ODktYjViMi0xOTQxZjFlMWU2YzUiLCJWZXJzaW9uIjoiMi4wIiwiQ2xhc3NUeXBlIjoiTWljcm9zb2Z0LkRhdGFQcm94eS5Db3JlLkludGVyU2VydmljZURhdGFDb250cmFjdC5DcmVkZW50aWFsU1UwNkNZMTQifQ=="
+		},
+		"connectVia": {
+			"referenceName": "seriouspracticeSHIR",
+			"type": "IntegrationRuntimeReference"
+		}
+	}
+}
