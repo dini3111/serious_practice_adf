@@ -30,7 +30,7 @@
 								"source": {
 									"type": "SqlServerSource",
 									"sqlReaderQuery": {
-										"value": "@concat('select count(*) as cnt from',item())",
+										"value": "@concat('select count(*) as cnt from','insight.',item())",
 										"type": "Expression"
 									},
 									"queryTimeout": "02:00:00",
