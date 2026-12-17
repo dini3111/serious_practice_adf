@@ -1,0 +1,25 @@
+{
+	"name": "seriouspracticestorage_ls",
+	"properties": {
+		"parameters": {
+			"storage_acct_name": {
+				"type": "string",
+				"defaultValue": "seriouspracticestorage"
+			}
+		},
+		"annotations": [],
+		"type": "AzureBlobFS",
+		"typeProperties": {
+			"url": "@{concat('https://',linkedService().storage_acct_name,'.dfs.core.windows.net')}",
+			"accountKey": {
+				"type": "AzureKeyVaultSecret",
+				"store": {
+					"referenceName": "seriouspractice_kv",
+					"type": "LinkedServiceReference"
+				},
+				"secretName": "storageacctseriouspracticestorageaccesskey",
+				"secretVersion": "3932b67e94444377b9e4266e384fa23c"
+			}
+		}
+	}
+}
