@@ -61,20 +61,48 @@
 								},
 								"ifTrueActivities": [
 									{
-										"name": "Copy data1",
+										"name": "Copy tables",
 										"type": "Copy",
 										"dependsOn": [],
 										"policy": {
 											"timeout": "0.12:00:00",
-											"retry": 0,
+											"retry": 1,
 											"retryIntervalInSeconds": 30,
 											"secureOutput": false,
 											"secureInput": false
 										},
-										"userProperties": [],
+										"userProperties": [
+											{
+												"name": "Destination",
+												"value": "practice//"
+											}
+										],
 										"typeProperties": {
+											"source": {
+												"type": "SqlServerSource",
+												"queryTimeout": "02:00:00",
+												"partitionOption": "None"
+											},
+											"sink": {
+												"type": "BinarySink",
+												"storeSettings": {
+													"type": "AzureBlobFSWriteSettings"
+												}
+											},
 											"enableStaging": false
-										}
+										},
+										"inputs": [
+											{
+												"referenceName": "sqlserver_insight_tables_ds",
+												"type": "DatasetReference"
+											}
+										],
+										"outputs": [
+											{
+												"referenceName": "seriousstoragepractice_ds",
+												"type": "DatasetReference"
+											}
+										]
 									}
 								]
 							}
