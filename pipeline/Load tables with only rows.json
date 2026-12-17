@@ -71,12 +71,7 @@
 											"secureOutput": false,
 											"secureInput": false
 										},
-										"userProperties": [
-											{
-												"name": "Destination",
-												"value": "practice//"
-											}
-										],
+										"userProperties": [],
 										"typeProperties": {
 											"source": {
 												"type": "SqlServerSource",
@@ -84,22 +79,45 @@
 												"partitionOption": "None"
 											},
 											"sink": {
-												"type": "BinarySink",
+												"type": "DelimitedTextSink",
 												"storeSettings": {
 													"type": "AzureBlobFSWriteSettings"
+												},
+												"formatSettings": {
+													"type": "DelimitedTextWriteSettings",
+													"quoteAllText": true,
+													"fileExtension": ".txt"
 												}
 											},
-											"enableStaging": false
+											"enableStaging": false,
+											"translator": {
+												"type": "TabularTranslator",
+												"typeConversion": true,
+												"typeConversionSettings": {
+													"allowDataTruncation": true,
+													"treatBooleanAsNumber": false
+												}
+											}
 										},
 										"inputs": [
 											{
 												"referenceName": "sqlserver_insight_tables_ds",
-												"type": "DatasetReference"
+												"type": "DatasetReference",
+												"parameters": {
+													"tbl_name": {
+														"value": "@item()",
+														"type": "Expression"
+													},
+													"schema_name": {
+														"value": "@variables('table_schema')",
+														"type": "Expression"
+													}
+												}
 											}
 										],
 										"outputs": [
 											{
-												"referenceName": "seriousstoragepractice_ds",
+												"referenceName": "seriouspracticestoragepractice_ds",
 												"type": "DatasetReference"
 											}
 										]
@@ -117,6 +135,10 @@
 				"defaultValue": [
 					"['table_a','table_b','table_c']"
 				]
+			},
+			"table_schema": {
+				"type": "String",
+				"defaultValue": "insight"
 			}
 		},
 		"folder": {

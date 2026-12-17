@@ -3,10 +3,29 @@
 	"properties": {
 		"linkedServiceName": {
 			"referenceName": "serious_practice_sqlserver_adf_user_insightdb_ls",
-			"type": "LinkedServiceReference"
+			"type": "LinkedServiceReference",
+			"parameters": {
+				"dbname": "insight",
+				"sqlserver2025expressadfuserusername": "adf_user",
+				"sqlserver2025expressadfuserpassword": "adf_user"
+			}
+		},
+		"parameters": {
+			"tbl_name": {
+				"type": "String"
+			},
+			"schema_name": {
+				"type": "string"
+			}
 		},
 		"annotations": [],
 		"type": "SqlServerTable",
-		"schema": []
+		"schema": [],
+		"typeProperties": {
+			"table": {
+				"value": "@dataset().tbl_name",
+				"type": "Expression"
+			}
+		}
 	}
 }
