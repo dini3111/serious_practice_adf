@@ -5,13 +5,16 @@
 		"description": "This linked service is connected with on premises sql server ",
 		"parameters": {
 			"dbname": {
-				"type": "string"
+				"type": "string",
+				"defaultValue": "insight"
 			},
 			"sqlserver2025expressadfuserusername": {
-				"type": "string"
+				"type": "string",
+				"defaultValue": "adf_user"
 			},
 			"sqlserver2025expressadfuserpassword": {
-				"type": "string"
+				"type": "string",
+				"defaultValue": "adf_user"
 			}
 		},
 		"annotations": [],
