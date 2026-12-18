@@ -1,0 +1,136 @@
+{
+	"name": "switch logic based on upstream condition",
+	"properties": {
+		"description": "So, given that the same pipeline can perform multiple actions such as deleting, copying, and more, in this pipeline we are demonstrating a specific use case. Based on the input parameter, the pipeline will switch accordingly. To make this possible, we are using the Switch activity.",
+		"activities": [
+			{
+				"name": "Switch logics based on given input",
+				"type": "Switch",
+				"dependsOn": [],
+				"userProperties": [],
+				"typeProperties": {
+					"on": {
+						"value": "@pipeline().parameters.given_action",
+						"type": "Expression"
+					},
+					"cases": [
+						{
+							"value": "Copy all",
+							"activities": [
+								{
+									"name": "Copy all",
+									"type": "Copy",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 0,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"source": {
+											"type": "BinarySource",
+											"storeSettings": {
+												"type": "AzureBlobFSReadSettings",
+												"recursive": true,
+												"wildcardFolderPath": "*",
+												"wildcardFileName": "*",
+												"deleteFilesAfterCompletion": false
+											},
+											"formatSettings": {
+												"type": "BinaryReadSettings"
+											}
+										},
+										"sink": {
+											"type": "BinarySink",
+											"storeSettings": {
+												"type": "AzureBlobFSWriteSettings"
+											}
+										},
+										"enableStaging": false
+									},
+									"inputs": [
+										{
+											"referenceName": "copyallsourceds",
+											"type": "DatasetReference"
+										}
+									],
+									"outputs": [
+										{
+											"referenceName": "copyallsinkbinaryds",
+											"type": "DatasetReference"
+										}
+									]
+								}
+							]
+						},
+						{
+							"value": "Delete all",
+							"activities": [
+								{
+									"name": "Delete all",
+									"type": "Delete",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 0,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"dataset": {
+											"referenceName": "deleteallsourcebinaryds",
+											"type": "DatasetReference"
+										},
+										"enableLogging": false,
+										"storeSettings": {
+											"type": "AzureBlobFSReadSettings",
+											"recursive": true,
+											"wildcardFileName": "*",
+											"enablePartitionDiscovery": false
+										}
+									}
+								}
+							]
+						},
+						{
+							"value": "Copy all csv",
+							"activities": [
+								{
+									"name": "Execute copy csv child pipeline",
+									"type": "ExecutePipeline",
+									"dependsOn": [],
+									"policy": {
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"pipeline": {
+											"referenceName": "child_pl_swich_copy_csv",
+											"type": "PipelineReference"
+										},
+										"waitOnCompletion": true
+									}
+								}
+							]
+						}
+					]
+				}
+			}
+		],
+		"parameters": {
+			"given_action": {
+				"type": "String",
+				"defaultValue": "Copy all csv"
+			}
+		},
+		"folder": {
+			"name": "scenarios"
+		},
+		"annotations": []
+	}
+}

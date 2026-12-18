@@ -1,0 +1,17 @@
+{
+	"name": "deleteallsourcebinaryds",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "seriouspracticestorage_ls",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileSystem": "deletebin"
+			}
+		}
+	}
+}
