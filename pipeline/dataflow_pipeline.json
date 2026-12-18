@@ -47,13 +47,16 @@
 		],
 		"parameters": {
 			"source_container": {
-				"type": "String"
+				"type": "String",
+				"defaultValue": "deletebin"
 			},
 			"source_filename": {
-				"type": "String"
+				"type": "String",
+				"defaultValue": "detai;s_df.csv"
 			},
 			"sink_container": {
-				"type": "String"
+				"type": "String",
+				"defaultValue": "practice"
 			}
 		},
 		"folder": {
