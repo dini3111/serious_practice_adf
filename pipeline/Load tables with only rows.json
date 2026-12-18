@@ -30,7 +30,7 @@
 								"source": {
 									"type": "SqlServerSource",
 									"sqlReaderQuery": {
-										"value": "@concat('select count(*) as cnt from','insight.',item())",
+										"value": "@concat('select count(*) as cnt from ',item())",
 										"type": "Expression"
 									},
 									"queryTimeout": "02:00:00",
@@ -133,7 +133,9 @@
 			"table_list": {
 				"type": "Array",
 				"defaultValue": [
-					"['table_a','table_b','table_c']"
+					"table_a",
+					"table_b",
+					"table_c"
 				]
 			},
 			"table_schema": {
