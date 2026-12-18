@@ -1,0 +1,21 @@
+{
+	"name": "flag_table_insight_ds",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "serious_practice_sqlserver_adf_user_insightdb_ls",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "SqlServerTable",
+		"schema": [
+			{
+				"name": "status",
+				"type": "char"
+			}
+		],
+		"typeProperties": {
+			"schema": "dbo",
+			"table": "flag"
+		}
+	}
+}
