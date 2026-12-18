@@ -1,0 +1,28 @@
+{
+	"name": "getfilesingivencontainerbinaryds",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "seriouspracticestorage_ls",
+			"type": "LinkedServiceReference",
+			"parameters": {
+				"storage_acct_name": "seriouspracticestorage"
+			}
+		},
+		"parameters": {
+			"container_name": {
+				"type": "String"
+			}
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileSystem": {
+					"value": "@dataset().container_name",
+					"type": "Expression"
+				}
+			}
+		}
+	}
+}

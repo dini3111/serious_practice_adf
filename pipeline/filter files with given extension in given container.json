@@ -1,0 +1,78 @@
+{
+	"name": "filter files with given extension in given container",
+	"properties": {
+		"description": "This pipeline filters files in the specified container by their extension and returns them.",
+		"activities": [
+			{
+				"name": "Get files in given container",
+				"type": "GetMetadata",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"dataset": {
+						"referenceName": "getfilesingivencontainerbinaryds",
+						"type": "DatasetReference",
+						"parameters": {
+							"container_name": {
+								"value": "@pipeline().parameters.given_container",
+								"type": "Expression"
+							}
+						}
+					},
+					"fieldList": [
+						"childItems"
+					],
+					"storeSettings": {
+						"type": "AzureBlobFSReadSettings",
+						"enablePartitionDiscovery": false
+					},
+					"formatSettings": {
+						"type": "BinaryReadSettings"
+					}
+				}
+			},
+			{
+				"name": "Filter files with given extension",
+				"type": "Filter",
+				"dependsOn": [
+					{
+						"activity": "Get files in given container",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('Get files in given container').output.childItems",
+						"type": "Expression"
+					},
+					"condition": {
+						"value": "@endswith(item().name,pipeline().parameters.given_extension)",
+						"type": "Expression"
+					}
+				}
+			}
+		],
+		"parameters": {
+			"given_container": {
+				"type": "String"
+			},
+			"given_extension": {
+				"type": "string"
+			}
+		},
+		"folder": {
+			"name": "scenarios"
+		},
+		"annotations": []
+	}
+}
