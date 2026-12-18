@@ -1,0 +1,28 @@
+{
+	"name": "todeletefiles_ds",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "seriouspracticestorage_ls",
+			"type": "LinkedServiceReference",
+			"parameters": {
+				"storage_acct_name": "seriouspracticestorage"
+			}
+		},
+		"parameters": {
+			"given_container": {
+				"type": "String"
+			}
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileSystem": {
+					"value": "@dataset().given_container",
+					"type": "Expression"
+				}
+			}
+		}
+	}
+}
