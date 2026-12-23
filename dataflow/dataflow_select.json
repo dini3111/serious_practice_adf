@@ -1,0 +1,94 @@
+{
+	"name": "dataflow_select",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "csv_ds",
+						"type": "DatasetReference"
+					},
+					"name": "sourcefile"
+				},
+				{
+					"dataset": {
+						"referenceName": "details_csv",
+						"type": "DatasetReference"
+					},
+					"name": "sourcefile2"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "target_csv_ds",
+						"type": "DatasetReference"
+					},
+					"name": "sinkfile"
+				}
+			],
+			"transformations": [
+				{
+					"name": "groupbycity"
+				},
+				{
+					"name": "derivefullname"
+				},
+				{
+					"name": "union"
+				},
+				{
+					"name": "filteragegt100"
+				},
+				{
+					"name": "derivedColumn1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          id as short,",
+				"          firstname as string,",
+				"          lastname as string,",
+				"          age as short,",
+				"          gender as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     inferDriftedColumnTypes: true,",
+				"     ignoreNoFilesFound: false) ~> sourcefile",
+				"source(output(",
+				"          id as short,",
+				"          firstname as string,",
+				"          lastname as string,",
+				"          age as short,",
+				"          gender as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false) ~> sourcefile2",
+				"derivefullname aggregate(groupBy(gender),",
+				"     count = count(fullname)) ~> groupbycity",
+				"filteragegt100 derive(fullname = concat(trim(firstname),' ',trim(lastname))) ~> derivefullname",
+				"sourcefile2, sourcefile union(byName: true)~> union",
+				"union filter(lesser(age,100)) ~> filteragegt100",
+				"groupbycity derive(gender = upper(gender)) ~> derivedColumn1",
+				"derivedColumn1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          id as string,",
+				"          firstname as string,",
+				"          lastname as string,",
+				"          age as string,",
+				"          gender as string,",
+				"          ingestion_timestamp as string",
+				"     ),",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> sinkfile"
+			]
+		}
+	}
+}

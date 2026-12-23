@@ -1,0 +1,26 @@
+{
+	"name": "details_csv",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "seriouspracticestorage_ls",
+			"type": "LinkedServiceReference",
+			"parameters": {
+				"storage_acct_name": "seriouspracticestorage"
+			}
+		},
+		"annotations": [],
+		"type": "DelimitedText",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileName": "details.csv",
+				"fileSystem": "deletebin"
+			},
+			"columnDelimiter": ",",
+			"escapeChar": "\\",
+			"firstRowAsHeader": true,
+			"quoteChar": "\""
+		},
+		"schema": []
+	}
+}
