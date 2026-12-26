@@ -1,0 +1,20 @@
+{
+	"name": "outputcontainereventtrigersinkds",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "seriouspracticestorage_ls",
+			"type": "LinkedServiceReference",
+			"parameters": {
+				"storage_acct_name": "seriouspracticestorage"
+			}
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileSystem": "output"
+			}
+		}
+	}
+}

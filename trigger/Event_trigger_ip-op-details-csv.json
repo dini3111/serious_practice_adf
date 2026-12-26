@@ -1,0 +1,28 @@
+{
+	"name": "Event_trigger_ip-op-details-csv",
+	"properties": {
+		"annotations": [],
+		"runtimeState": "Stopped",
+		"pipelines": [
+			{
+				"pipelineReference": {
+					"referenceName": "event trigger pipeline",
+					"type": "PipelineReference"
+				},
+				"parameters": {
+					"filename_pl": "@triggerBody ().fileName"
+				}
+			}
+		],
+		"type": "BlobEventsTrigger",
+		"typeProperties": {
+			"blobPathBeginsWith": "/input/blobs/details",
+			"blobPathEndsWith": ".csv",
+			"ignoreEmptyBlobs": true,
+			"scope": "/subscriptions/1648dbd1-ef60-430d-a6cc-406c3982d85f/resourceGroups/serious_practice/providers/Microsoft.Storage/storageAccounts/seriouspracticestorage",
+			"events": [
+				"Microsoft.Storage.BlobCreated"
+			]
+		}
+	}
+}

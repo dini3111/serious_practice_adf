@@ -1,0 +1,29 @@
+{
+	"name": "inputcontainereventtriggerds",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "seriouspracticestorage_ls",
+			"type": "LinkedServiceReference",
+			"parameters": {
+				"storage_acct_name": "seriouspracticestorage"
+			}
+		},
+		"parameters": {
+			"filename": {
+				"type": "String"
+			}
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileName": {
+					"value": "@dataset().filename",
+					"type": "Expression"
+				},
+				"fileSystem": "input"
+			}
+		}
+	}
+}
