@@ -1,0 +1,634 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name",
+			"defaultValue": "seriouspracticeadf"
+		},
+		"seriouspractice_kv_properties_typeProperties_baseUrl": {
+			"type": "string",
+			"defaultValue": "https://seriouspractice.vault.azure.net/"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_server": {
+			"type": "string",
+			"defaultValue": ".\\SQLEXPRESS"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_database": {
+			"type": "string",
+			"defaultValue": "@{linkedService().dbname}"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_userName": {
+			"type": "string",
+			"defaultValue": "@{linkedService().sqlserver2025expressadfuserusername}"
+		},
+		"seriouspracticestorage_ls_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "@{concat('https://',linkedService().storage_acct_name,'.dfs.core.windows.net')}"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/seriouspractice_kv')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureKeyVault",
+				"typeProperties": {
+					"baseUrl": "[parameters('seriouspractice_kv_properties_typeProperties_baseUrl')]"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriouspracticeSHIR')]",
+			"type": "Microsoft.DataFactory/factories/integrationRuntimes",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "SelfHosted",
+				"typeProperties": {}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/serious_practice_sqlserver_adf_user_insightdb_ls')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "This linked service is connected with on premises sql server ",
+				"parameters": {
+					"dbname": {
+						"type": "string",
+						"defaultValue": "insight"
+					},
+					"sqlserver2025expressadfuserusername": {
+						"type": "string",
+						"defaultValue": "adf_user"
+					},
+					"sqlserver2025expressadfuserpassword": {
+						"type": "string",
+						"defaultValue": "adf_user"
+					}
+				},
+				"annotations": [],
+				"type": "SqlServer",
+				"typeProperties": {
+					"server": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_server')]",
+					"database": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_database')]",
+					"encrypt": "mandatory",
+					"trustServerCertificate": true,
+					"authenticationType": "SQL",
+					"userName": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_userName')]",
+					"password": "@{linkedService().sqlserver2025expressadfuserpassword}"
+				},
+				"connectVia": {
+					"referenceName": "seriouspracticeSHIR",
+					"type": "IntegrationRuntimeReference"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/integrationRuntimes/seriouspracticeSHIR')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriouspracticestorage_ls')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"parameters": {
+					"storage_acct_name": {
+						"type": "string",
+						"defaultValue": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "AzureBlobFS",
+				"typeProperties": {
+					"url": "[parameters('seriouspracticestorage_ls_properties_typeProperties_url')]",
+					"accountKey": {
+						"type": "AzureKeyVaultSecret",
+						"store": {
+							"referenceName": "seriouspractice_kv",
+							"type": "LinkedServiceReference"
+						},
+						"secretName": "storageacctseriouspracticestorageaccesskey",
+						"secretVersion": "3932b67e94444377b9e4266e384fa23c"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspractice_kv')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/SqlServerinsightdbtable_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "serious_practice_sqlserver_adf_user_insightdb_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"dbname": "insight",
+						"sqlserver2025expressadfuserusername": "adf_user",
+						"sqlserver2025expressadfuserpassword": "adf_user"
+					}
+				},
+				"annotations": [],
+				"type": "SqlServerTable",
+				"schema": [],
+				"typeProperties": {}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/serious_practice_sqlserver_adf_user_insightdb_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriouspracticestoragepractice_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "practice"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriousstoragepractice_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "practice"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/sqlserver_insight_tables_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "serious_practice_sqlserver_adf_user_insightdb_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"dbname": "insight",
+						"sqlserver2025expressadfuserusername": "adf_user",
+						"sqlserver2025expressadfuserpassword": "adf_user"
+					}
+				},
+				"parameters": {
+					"tbl_name": {
+						"type": "String"
+					},
+					"schema_name": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "SqlServerTable",
+				"schema": [],
+				"typeProperties": {
+					"table": {
+						"value": "@dataset().tbl_name",
+						"type": "Expression"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/serious_practice_sqlserver_adf_user_insightdb_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/copyallsourceds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "deletebin"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/copyallsinkbinaryds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "practice"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/deleteallsourcebinaryds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "deletebin"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/getfilesingivencontainerbinaryds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"parameters": {
+					"container_name": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": {
+							"value": "@dataset().container_name",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/flag_table_insight_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "serious_practice_sqlserver_adf_user_insightdb_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "SqlServerTable",
+				"schema": [
+					{
+						"name": "status",
+						"type": "char"
+					}
+				],
+				"typeProperties": {
+					"schema": "dbo",
+					"table": "flag"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/serious_practice_sqlserver_adf_user_insightdb_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/input_dst')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": "pandas_practice_csv.csv",
+						"fileSystem": "practice"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/output_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "deletebin"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/csv_df_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"parameters": {
+					"container_name": {
+						"type": "String"
+					},
+					"filename": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": {
+							"value": "@dataset().filename",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().container_name",
+							"type": "Expression"
+						}
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": null
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_sink_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"parameters": {
+					"sink_container": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": {
+							"value": "@dataset().sink_container",
+							"type": "Expression"
+						}
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/csv_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": "detai;s_df.csv",
+						"fileSystem": "deletebin"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": [
+					{
+						"name": "name",
+						"type": "String"
+					},
+					{
+						"name": "age",
+						"type": "String"
+					},
+					{
+						"name": "city",
+						"type": "String"
+					},
+					{
+						"name": "qualification",
+						"type": "String"
+					},
+					{
+						"name": "gender",
+						"type": "String"
+					}
+				]
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/details_csv')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": "details.csv",
+						"fileSystem": "deletebin"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/target_csv_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "practice"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": [
+					{
+						"name": "id",
+						"type": "String"
+					},
+					{
+						"name": "firstname",
+						"type": "String"
+					},
+					{
+						"name": "lastname",
+						"type": "String"
+					},
+					{
+						"name": "age",
+						"type": "String"
+					},
+					{
+						"name": "gender",
+						"type": "String"
+					},
+					{
+						"name": "ingestion_timestamp",
+						"type": "String"
+					}
+				]
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		}
+	]
+}

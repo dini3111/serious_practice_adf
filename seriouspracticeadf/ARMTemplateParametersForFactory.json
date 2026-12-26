@@ -1,0 +1,30 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "seriouspracticeadf"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_server": {
+			"value": ".\\SQLEXPRESS"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_database": {
+			"value": "@{linkedService().dbname}"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_userName": {
+			"value": "@{linkedService().sqlserver2025expressadfuserusername}"
+		},
+		"seriouspractice_kv_properties_typeProperties_baseUrl": {
+			"value": "https://seriouspractice.vault.azure.net/"
+		},
+		"seriouspracticestorage_ls_properties_typeProperties_url": {
+			"value": "@{concat('https://',linkedService().storage_acct_name,'.dfs.core.windows.net')}"
+		},
+		"Event_trigger_ip-op-details-csv_properties_event trigger pipeline_parameters_filename_pl": {
+			"value": "@triggerBody ().fileName"
+		},
+		"Event_trigger_ip-op-details-csv_properties_typeProperties_scope": {
+			"value": "/subscriptions/1648dbd1-ef60-430d-a6cc-406c3982d85f/resourceGroups/serious_practice/providers/Microsoft.Storage/storageAccounts/seriouspracticestorage"
+		}
+	}
+}

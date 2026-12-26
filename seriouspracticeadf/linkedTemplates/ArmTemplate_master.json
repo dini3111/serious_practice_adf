@@ -1,0 +1,111 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name",
+			"defaultValue": "seriouspracticeadf"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_server": {
+			"type": "string",
+			"defaultValue": ".\\SQLEXPRESS"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_database": {
+			"type": "string",
+			"defaultValue": "@{linkedService().dbname}"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_userName": {
+			"type": "string",
+			"defaultValue": "@{linkedService().sqlserver2025expressadfuserusername}"
+		},
+		"seriouspractice_kv_properties_typeProperties_baseUrl": {
+			"type": "string",
+			"defaultValue": "https://seriouspractice.vault.azure.net/"
+		},
+		"seriouspracticestorage_ls_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "@{concat('https://',linkedService().storage_acct_name,'.dfs.core.windows.net')}"
+		},
+		"Event_trigger_ip-op-details-csv_properties_event trigger pipeline_parameters_filename_pl": {
+			"type": "string",
+			"defaultValue": "@triggerBody ().fileName"
+		},
+		"Event_trigger_ip-op-details-csv_properties_typeProperties_scope": {
+			"type": "string",
+			"defaultValue": "/subscriptions/1648dbd1-ef60-430d-a6cc-406c3982d85f/resourceGroups/serious_practice/providers/Microsoft.Storage/storageAccounts/seriouspracticestorage"
+		},
+		"containerUri": {
+			"type": "string",
+			"metadata": "URI to storage account containing linked ARM templates"
+		},
+		"containerSasToken": {
+			"type": "string",
+			"metadata": "Sas token to storage account containing linked ARM templates"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "seriouspracticeadf_ArmTemplate_0",
+			"type": "Microsoft.Resources/deployments",
+			"apiVersion": "2024-03-01",
+			"properties": {
+				"mode": "incremental",
+				"templateLink": {
+					"uri": "[concat(parameters('containerUri'), '/ArmTemplate_0.json', parameters('containerSasToken'))]",
+					"contentVersion": "1.0.0.0"
+				},
+				"parameters": {
+					"factoryName": {
+						"value": "[parameters('factoryName')]"
+					},
+					"seriouspractice_kv_properties_typeProperties_baseUrl": {
+						"value": "[parameters('seriouspractice_kv_properties_typeProperties_baseUrl')]"
+					},
+					"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_server": {
+						"value": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_server')]"
+					},
+					"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_database": {
+						"value": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_database')]"
+					},
+					"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_userName": {
+						"value": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_userName')]"
+					},
+					"seriouspracticestorage_ls_properties_typeProperties_url": {
+						"value": "[parameters('seriouspracticestorage_ls_properties_typeProperties_url')]"
+					}
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "seriouspracticeadf_ArmTemplate_1",
+			"type": "Microsoft.Resources/deployments",
+			"apiVersion": "2024-03-01",
+			"properties": {
+				"mode": "incremental",
+				"templateLink": {
+					"uri": "[concat(parameters('containerUri'), '/ArmTemplate_1.json', parameters('containerSasToken'))]",
+					"contentVersion": "1.0.0.0"
+				},
+				"parameters": {
+					"factoryName": {
+						"value": "[parameters('factoryName')]"
+					},
+					"Event_trigger_ip-op-details-csv_properties_event trigger pipeline_parameters_filename_pl": {
+						"value": "[parameters('Event_trigger_ip-op-details-csv_properties_event trigger pipeline_parameters_filename_pl')]"
+					},
+					"Event_trigger_ip-op-details-csv_properties_typeProperties_scope": {
+						"value": "[parameters('Event_trigger_ip-op-details-csv_properties_typeProperties_scope')]"
+					}
+				}
+			},
+			"dependsOn": [
+				"[resourceId('Microsoft.Resources/deployments', 'seriouspracticeadf_ArmTemplate_0')]"
+			]
+		}
+	]
+}

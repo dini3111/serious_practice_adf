@@ -1,0 +1,1789 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name",
+			"defaultValue": "seriouspracticeadf"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_server": {
+			"type": "string",
+			"defaultValue": ".\\SQLEXPRESS"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_database": {
+			"type": "string",
+			"defaultValue": "@{linkedService().dbname}"
+		},
+		"serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_userName": {
+			"type": "string",
+			"defaultValue": "@{linkedService().sqlserver2025expressadfuserusername}"
+		},
+		"seriouspractice_kv_properties_typeProperties_baseUrl": {
+			"type": "string",
+			"defaultValue": "https://seriouspractice.vault.azure.net/"
+		},
+		"seriouspracticestorage_ls_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "@{concat('https://',linkedService().storage_acct_name,'.dfs.core.windows.net')}"
+		},
+		"Event_trigger_ip-op-details-csv_properties_event trigger pipeline_parameters_filename_pl": {
+			"type": "string",
+			"defaultValue": "@triggerBody ().fileName"
+		},
+		"Event_trigger_ip-op-details-csv_properties_typeProperties_scope": {
+			"type": "string",
+			"defaultValue": "/subscriptions/1648dbd1-ef60-430d-a6cc-406c3982d85f/resourceGroups/serious_practice/providers/Microsoft.Storage/storageAccounts/seriouspracticestorage"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/Load tables with only rows')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "This pipeline is about loading the tables from on prem sql server to azure storage with a condition to only load the data if there are any rows in the source.",
+				"activities": [
+					{
+						"name": "ForEach table",
+						"type": "ForEach",
+						"dependsOn": [],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@variables('table_list')",
+								"type": "Expression"
+							},
+							"activities": [
+								{
+									"name": "Lookup table",
+									"type": "Lookup",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 1,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"source": {
+											"type": "SqlServerSource",
+											"sqlReaderQuery": {
+												"value": "@concat('select count(*) as cnt from ',item())",
+												"type": "Expression"
+											},
+											"queryTimeout": "02:00:00",
+											"partitionOption": "None"
+										},
+										"dataset": {
+											"referenceName": "SqlServerinsightdbtable_ds",
+											"type": "DatasetReference",
+											"parameters": {}
+										}
+									}
+								},
+								{
+									"name": "If Condition1",
+									"type": "IfCondition",
+									"dependsOn": [
+										{
+											"activity": "Lookup table",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"userProperties": [],
+									"typeProperties": {
+										"expression": {
+											"value": "@greater(activity('Lookup table').output.firstRow.cnt,0)",
+											"type": "Expression"
+										},
+										"ifTrueActivities": [
+											{
+												"name": "Copy tables",
+												"type": "Copy",
+												"dependsOn": [],
+												"policy": {
+													"timeout": "0.12:00:00",
+													"retry": 1,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"source": {
+														"type": "SqlServerSource",
+														"queryTimeout": "02:00:00",
+														"partitionOption": "None"
+													},
+													"sink": {
+														"type": "DelimitedTextSink",
+														"storeSettings": {
+															"type": "AzureBlobFSWriteSettings"
+														},
+														"formatSettings": {
+															"type": "DelimitedTextWriteSettings",
+															"quoteAllText": true,
+															"fileExtension": ".txt"
+														}
+													},
+													"enableStaging": false,
+													"translator": {
+														"type": "TabularTranslator",
+														"typeConversion": true,
+														"typeConversionSettings": {
+															"allowDataTruncation": true,
+															"treatBooleanAsNumber": false
+														}
+													}
+												},
+												"inputs": [
+													{
+														"referenceName": "sqlserver_insight_tables_ds",
+														"type": "DatasetReference",
+														"parameters": {
+															"tbl_name": {
+																"value": "@item()",
+																"type": "Expression"
+															},
+															"schema_name": {
+																"value": "@variables('table_schema')",
+																"type": "Expression"
+															}
+														}
+													}
+												],
+												"outputs": [
+													{
+														"referenceName": "seriouspracticestoragepractice_ds",
+														"type": "DatasetReference",
+														"parameters": {}
+													}
+												]
+											}
+										]
+									}
+								}
+							]
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"variables": {
+					"table_list": {
+						"type": "Array",
+						"defaultValue": [
+							"table_a",
+							"table_b",
+							"table_c"
+						]
+					},
+					"table_schema": {
+						"type": "String",
+						"defaultValue": "insight"
+					}
+				},
+				"folder": {
+					"name": "scenarios"
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/SqlServerinsightdbtable_ds')]",
+				"[concat(variables('factoryId'), '/datasets/sqlserver_insight_tables_ds')]",
+				"[concat(variables('factoryId'), '/datasets/seriouspracticestoragepractice_ds')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/SqlServerinsightdbtable_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "serious_practice_sqlserver_adf_user_insightdb_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"dbname": "insight",
+						"sqlserver2025expressadfuserusername": "adf_user",
+						"sqlserver2025expressadfuserpassword": "adf_user"
+					}
+				},
+				"annotations": [],
+				"type": "SqlServerTable",
+				"schema": [],
+				"typeProperties": {}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/serious_practice_sqlserver_adf_user_insightdb_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriouspracticestoragepractice_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "practice"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriousstoragepractice_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "practice"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/sqlserver_insight_tables_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "serious_practice_sqlserver_adf_user_insightdb_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"dbname": "insight",
+						"sqlserver2025expressadfuserusername": "adf_user",
+						"sqlserver2025expressadfuserpassword": "adf_user"
+					}
+				},
+				"parameters": {
+					"tbl_name": {
+						"type": "String"
+					},
+					"schema_name": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "SqlServerTable",
+				"schema": [],
+				"typeProperties": {
+					"table": {
+						"value": "@dataset().tbl_name",
+						"type": "Expression"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/serious_practice_sqlserver_adf_user_insightdb_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/serious_practice_sqlserver_adf_user_insightdb_ls')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "This linked service is connected with on premises sql server ",
+				"parameters": {
+					"dbname": {
+						"type": "string",
+						"defaultValue": "insight"
+					},
+					"sqlserver2025expressadfuserusername": {
+						"type": "string",
+						"defaultValue": "adf_user"
+					},
+					"sqlserver2025expressadfuserpassword": {
+						"type": "string",
+						"defaultValue": "adf_user"
+					}
+				},
+				"annotations": [],
+				"type": "SqlServer",
+				"typeProperties": {
+					"server": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_server')]",
+					"database": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_database')]",
+					"encrypt": "mandatory",
+					"trustServerCertificate": true,
+					"authenticationType": "SQL",
+					"userName": "[parameters('serious_practice_sqlserver_adf_user_insightdb_ls_properties_typeProperties_userName')]",
+					"password": "@{linkedService().sqlserver2025expressadfuserpassword}"
+				},
+				"connectVia": {
+					"referenceName": "seriouspracticeSHIR",
+					"type": "IntegrationRuntimeReference"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/integrationRuntimes/seriouspracticeSHIR')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriouspractice_kv')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureKeyVault",
+				"typeProperties": {
+					"baseUrl": "[parameters('seriouspractice_kv_properties_typeProperties_baseUrl')]"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriouspracticestorage_ls')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"parameters": {
+					"storage_acct_name": {
+						"type": "string",
+						"defaultValue": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "AzureBlobFS",
+				"typeProperties": {
+					"url": "[parameters('seriouspracticestorage_ls_properties_typeProperties_url')]",
+					"accountKey": {
+						"type": "AzureKeyVaultSecret",
+						"store": {
+							"referenceName": "seriouspractice_kv",
+							"type": "LinkedServiceReference"
+						},
+						"secretName": "storageacctseriouspracticestorageaccesskey",
+						"secretVersion": "3932b67e94444377b9e4266e384fa23c"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspractice_kv')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/seriouspracticeSHIR')]",
+			"type": "Microsoft.DataFactory/factories/integrationRuntimes",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "SelfHosted",
+				"typeProperties": {}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/switch logic based on upstream condition')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "So, given that the same pipeline can perform multiple actions such as deleting, copying, and more, in this pipeline we are demonstrating a specific use case. Based on the input parameter, the pipeline will switch accordingly. To make this possible, we are using the Switch activity.",
+				"activities": [
+					{
+						"name": "Switch logics based on given input",
+						"type": "Switch",
+						"dependsOn": [],
+						"userProperties": [],
+						"typeProperties": {
+							"on": {
+								"value": "@pipeline().parameters.given_action",
+								"type": "Expression"
+							},
+							"cases": [
+								{
+									"value": "Copy all",
+									"activities": [
+										{
+											"name": "Copy all",
+											"type": "Copy",
+											"dependsOn": [],
+											"policy": {
+												"timeout": "0.12:00:00",
+												"retry": 0,
+												"retryIntervalInSeconds": 30,
+												"secureOutput": false,
+												"secureInput": false
+											},
+											"userProperties": [],
+											"typeProperties": {
+												"source": {
+													"type": "BinarySource",
+													"storeSettings": {
+														"type": "AzureBlobFSReadSettings",
+														"recursive": true,
+														"wildcardFolderPath": "*",
+														"wildcardFileName": "*",
+														"deleteFilesAfterCompletion": false
+													},
+													"formatSettings": {
+														"type": "BinaryReadSettings"
+													}
+												},
+												"sink": {
+													"type": "BinarySink",
+													"storeSettings": {
+														"type": "AzureBlobFSWriteSettings"
+													}
+												},
+												"enableStaging": false
+											},
+											"inputs": [
+												{
+													"referenceName": "copyallsourceds",
+													"type": "DatasetReference",
+													"parameters": {}
+												}
+											],
+											"outputs": [
+												{
+													"referenceName": "copyallsinkbinaryds",
+													"type": "DatasetReference",
+													"parameters": {}
+												}
+											]
+										}
+									]
+								},
+								{
+									"value": "Delete all",
+									"activities": [
+										{
+											"name": "Delete all",
+											"type": "Delete",
+											"dependsOn": [],
+											"policy": {
+												"timeout": "0.12:00:00",
+												"retry": 0,
+												"retryIntervalInSeconds": 30,
+												"secureOutput": false,
+												"secureInput": false
+											},
+											"userProperties": [],
+											"typeProperties": {
+												"dataset": {
+													"referenceName": "deleteallsourcebinaryds",
+													"type": "DatasetReference",
+													"parameters": {}
+												},
+												"enableLogging": false,
+												"storeSettings": {
+													"type": "AzureBlobFSReadSettings",
+													"recursive": true,
+													"wildcardFileName": "*",
+													"enablePartitionDiscovery": false
+												}
+											}
+										}
+									]
+								},
+								{
+									"value": "Copy all csv",
+									"activities": [
+										{
+											"name": "Execute copy csv child pipeline",
+											"type": "ExecutePipeline",
+											"dependsOn": [],
+											"policy": {
+												"secureInput": false
+											},
+											"userProperties": [],
+											"typeProperties": {
+												"pipeline": {
+													"referenceName": "child_pl_swich_copy_csv",
+													"type": "PipelineReference"
+												},
+												"waitOnCompletion": true,
+												"parameters": {}
+											}
+										}
+									]
+								}
+							]
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"given_action": {
+						"type": "String",
+						"defaultValue": "Copy all csv"
+					}
+				},
+				"folder": {
+					"name": "scenarios"
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/copyallsourceds')]",
+				"[concat(variables('factoryId'), '/datasets/copyallsinkbinaryds')]",
+				"[concat(variables('factoryId'), '/datasets/deleteallsourcebinaryds')]",
+				"[concat(variables('factoryId'), '/pipelines/child_pl_swich_copy_csv')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/copyallsourceds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "deletebin"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/copyallsinkbinaryds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "practice"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/deleteallsourcebinaryds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "deletebin"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/child_pl_swich_copy_csv')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "Copy all csv",
+						"type": "Copy",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "BinarySource",
+								"storeSettings": {
+									"type": "AzureBlobFSReadSettings",
+									"recursive": true,
+									"wildcardFileName": "*.csv",
+									"deleteFilesAfterCompletion": false
+								},
+								"formatSettings": {
+									"type": "BinaryReadSettings"
+								}
+							},
+							"sink": {
+								"type": "BinarySink",
+								"storeSettings": {
+									"type": "AzureBlobFSWriteSettings"
+								}
+							},
+							"enableStaging": false
+						},
+						"inputs": [
+							{
+								"referenceName": "copyallsourceds",
+								"type": "DatasetReference",
+								"parameters": {}
+							}
+						],
+						"outputs": [
+							{
+								"referenceName": "copyallsinkbinaryds",
+								"type": "DatasetReference",
+								"parameters": {}
+							}
+						]
+					},
+					{
+						"name": "if filesreadandwritten matches and filesread -gt 0",
+						"type": "IfCondition",
+						"dependsOn": [
+							{
+								"activity": "Copy all csv",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"expression": {
+								"value": "@and(\n    equals(\n        activity('Copy all csv').output.filesRead,\n        activity('Copy all csv').output.filesWritten\n        ),\ngreater(activity('Copy all csv').output.filesRead,0))",
+								"type": "Expression"
+							},
+							"ifFalseActivities": [
+								{
+									"name": "Fail with message",
+									"type": "Fail",
+									"dependsOn": [],
+									"userProperties": [],
+									"typeProperties": {
+										"message": "The pipeline ran succesfully but either copied fi;es didn't match or fiiles read from source is  equal to 0",
+										"errorCode": "144"
+									}
+								}
+							],
+							"ifTrueActivities": [
+								{
+									"name": "Set variable1",
+									"type": "SetVariable",
+									"dependsOn": [],
+									"policy": {
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"variableName": "status",
+										"value": "Success"
+									}
+								}
+							]
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"variables": {
+					"status": {
+						"type": "String"
+					}
+				},
+				"folder": {
+					"name": "scenarios"
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/copyallsourceds')]",
+				"[concat(variables('factoryId'), '/datasets/copyallsinkbinaryds')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/filter files with given extension in given container')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "This pipeline filters files in the specified container by their extension and returns them.",
+				"activities": [
+					{
+						"name": "Get files in given container",
+						"type": "GetMetadata",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataset": {
+								"referenceName": "getfilesingivencontainerbinaryds",
+								"type": "DatasetReference",
+								"parameters": {
+									"container_name": {
+										"value": "@pipeline().parameters.given_container",
+										"type": "Expression"
+									}
+								}
+							},
+							"fieldList": [
+								"childItems"
+							],
+							"storeSettings": {
+								"type": "AzureBlobFSReadSettings",
+								"enablePartitionDiscovery": false
+							},
+							"formatSettings": {
+								"type": "BinaryReadSettings"
+							}
+						}
+					},
+					{
+						"name": "Filter files with given extension",
+						"type": "Filter",
+						"dependsOn": [
+							{
+								"activity": "Get files in given container",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@activity('Get files in given container').output.childItems",
+								"type": "Expression"
+							},
+							"condition": {
+								"value": "@endswith(item().name,pipeline().parameters.given_extension)",
+								"type": "Expression"
+							}
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"given_container": {
+						"type": "String"
+					},
+					"given_extension": {
+						"type": "string"
+					}
+				},
+				"folder": {
+					"name": "scenarios"
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/getfilesingivencontainerbinaryds')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/getfilesingivencontainerbinaryds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"parameters": {
+					"container_name": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": {
+							"value": "@dataset().container_name",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/until flag is reached')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"description": "This pipeline uses an Until activity to repeatedly execute a set of inner activities. Inside, it waits for 20 seconds using a timer, and if the flag is true, it proceeds to copy the file.",
+				"activities": [
+					{
+						"name": "Until flag is Y",
+						"type": "Until",
+						"dependsOn": [],
+						"userProperties": [],
+						"typeProperties": {
+							"expression": {
+								"value": "@bool(variables('flag_status'))",
+								"type": "Expression"
+							},
+							"activities": [
+								{
+									"name": "Wait for 10 seconds",
+									"type": "Wait",
+									"dependsOn": [],
+									"userProperties": [],
+									"typeProperties": {
+										"waitTimeInSeconds": 10
+									}
+								},
+								{
+									"name": "If flag is Y",
+									"type": "IfCondition",
+									"dependsOn": [
+										{
+											"activity": "Lookup the table",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"userProperties": [],
+									"typeProperties": {
+										"expression": {
+											"value": "@equals(activity('Lookup the table').output.firstRow.status,'Y')",
+											"type": "Expression"
+										},
+										"ifTrueActivities": [
+											{
+												"name": "Copy the file",
+												"type": "Copy",
+												"dependsOn": [],
+												"policy": {
+													"timeout": "0.12:00:00",
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"source": {
+														"type": "BinarySource",
+														"storeSettings": {
+															"type": "AzureBlobFSReadSettings",
+															"recursive": true,
+															"deleteFilesAfterCompletion": false
+														},
+														"formatSettings": {
+															"type": "BinaryReadSettings"
+														}
+													},
+													"sink": {
+														"type": "BinarySink",
+														"storeSettings": {
+															"type": "AzureBlobFSWriteSettings"
+														}
+													},
+													"enableStaging": false
+												},
+												"inputs": [
+													{
+														"referenceName": "input_dst",
+														"type": "DatasetReference",
+														"parameters": {}
+													}
+												],
+												"outputs": [
+													{
+														"referenceName": "output_ds",
+														"type": "DatasetReference",
+														"parameters": {}
+													}
+												]
+											},
+											{
+												"name": "Set flag_status",
+												"type": "SetVariable",
+												"dependsOn": [
+													{
+														"activity": "Copy the file",
+														"dependencyConditions": [
+															"Succeeded"
+														]
+													}
+												],
+												"policy": {
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"variableName": "flag_status",
+													"value": "True"
+												}
+											}
+										]
+									}
+								},
+								{
+									"name": "Lookup the table",
+									"type": "Lookup",
+									"dependsOn": [
+										{
+											"activity": "Wait for 10 seconds",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 0,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"source": {
+											"type": "SqlServerSource",
+											"sqlReaderQuery": "select status from flag",
+											"queryTimeout": "02:00:00",
+											"partitionOption": "None"
+										},
+										"dataset": {
+											"referenceName": "flag_table_insight_ds",
+											"type": "DatasetReference",
+											"parameters": {}
+										}
+									}
+								}
+							],
+							"timeout": "0.12:00:00"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"variables": {
+					"flag_status": {
+						"type": "String",
+						"defaultValue": "False"
+					}
+				},
+				"folder": {
+					"name": "scenarios"
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/flag_table_insight_ds')]",
+				"[concat(variables('factoryId'), '/datasets/input_dst')]",
+				"[concat(variables('factoryId'), '/datasets/output_ds')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/flag_table_insight_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "serious_practice_sqlserver_adf_user_insightdb_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "SqlServerTable",
+				"schema": [
+					{
+						"name": "status",
+						"type": "char"
+					}
+				],
+				"typeProperties": {
+					"schema": "dbo",
+					"table": "flag"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/serious_practice_sqlserver_adf_user_insightdb_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/input_dst')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": "pandas_practice_csv.csv",
+						"fileSystem": "practice"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/output_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "deletebin"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/dataflow_pipeline')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "Data flow",
+						"type": "ExecuteDataFlow",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "dataflow1",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"source": {
+										"container_name": {
+											"value": "@pipeline().parameters.source_container",
+											"type": "Expression"
+										},
+										"filename": {
+											"value": "@pipeline().parameters.source_filename",
+											"type": "Expression"
+										}
+									},
+									"sink": {
+										"sink_container": {
+											"value": "@pipeline().parameters.sink_container",
+											"type": "Expression"
+										}
+									}
+								},
+								"linkedServiceParameters": {}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					},
+					{
+						"name": "selectunionderivedgroupby",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "Data flow",
+								"dependencyConditions": [
+									"Completed"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "dataflow_select",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"sourcefile": {},
+									"sourcefile2": {},
+									"sinkfile": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"source_container": {
+						"type": "String",
+						"defaultValue": "deletebin"
+					},
+					"source_filename": {
+						"type": "String",
+						"defaultValue": "detai;s_df.csv"
+					},
+					"sink_container": {
+						"type": "String",
+						"defaultValue": "practice"
+					}
+				},
+				"folder": {
+					"name": "pipelines with dataflows"
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/dataflows/dataflow1')]",
+				"[concat(variables('factoryId'), '/dataflows/dataflow_select')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/dataflow1')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "csv_df_ds",
+								"type": "DatasetReference"
+							},
+							"name": "source"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "df_sink_ds",
+								"type": "DatasetReference"
+							},
+							"name": "sink"
+						}
+					],
+					"transformations": [
+						{
+							"name": "filtergenderwithmale"
+						},
+						{
+							"name": "addtimestamp"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          id as short,",
+						"          firstname as string,",
+						"          lastname as string,",
+						"          age as short,",
+						"          gender as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     ignoreNoFilesFound: false) ~> source",
+						"source filter(and(equals(gender,'male'),lesser(age,100))) ~> filtergenderwithmale",
+						"filtergenderwithmale derive(ingestion_timestamp = currentTimestamp()) ~> addtimestamp",
+						"addtimestamp sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     partitionFileNames:['dataflow_output_detai;s.csv'],",
+						"     umask: 0022,",
+						"     preCommands: [],",
+						"     postCommands: [],",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     partitionBy('hash', 1)) ~> sink"
+					]
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/csv_df_ds')]",
+				"[concat(variables('factoryId'), '/datasets/df_sink_ds')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/csv_df_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"parameters": {
+					"container_name": {
+						"type": "String"
+					},
+					"filename": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": {
+							"value": "@dataset().filename",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().container_name",
+							"type": "Expression"
+						}
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": null
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_sink_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"parameters": {
+					"sink_container": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": {
+							"value": "@dataset().sink_container",
+							"type": "Expression"
+						}
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/dataflow_select')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "csv_ds",
+								"type": "DatasetReference"
+							},
+							"name": "sourcefile"
+						},
+						{
+							"dataset": {
+								"referenceName": "details_csv",
+								"type": "DatasetReference"
+							},
+							"name": "sourcefile2"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "target_csv_ds",
+								"type": "DatasetReference"
+							},
+							"name": "sinkfile"
+						}
+					],
+					"transformations": [
+						{
+							"name": "groupbycity"
+						},
+						{
+							"name": "derivefullname"
+						},
+						{
+							"name": "union"
+						},
+						{
+							"name": "filteragegt100"
+						},
+						{
+							"name": "derivedColumn1"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          id as short,",
+						"          firstname as string,",
+						"          lastname as string,",
+						"          age as short,",
+						"          gender as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     inferDriftedColumnTypes: true,",
+						"     ignoreNoFilesFound: false) ~> sourcefile",
+						"source(output(",
+						"          id as short,",
+						"          firstname as string,",
+						"          lastname as string,",
+						"          age as short,",
+						"          gender as string",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     ignoreNoFilesFound: false) ~> sourcefile2",
+						"derivefullname aggregate(groupBy(gender),",
+						"     count = count(fullname)) ~> groupbycity",
+						"filteragegt100 derive(fullname = concat(trim(firstname),' ',trim(lastname))) ~> derivefullname",
+						"sourcefile2, sourcefile union(byName: true)~> union",
+						"union filter(lesser(age,100)) ~> filteragegt100",
+						"groupbycity derive(gender = upper(gender)) ~> derivedColumn1",
+						"derivedColumn1 sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     input(",
+						"          id as string,",
+						"          firstname as string,",
+						"          lastname as string,",
+						"          age as string,",
+						"          gender as string,",
+						"          ingestion_timestamp as string",
+						"     ),",
+						"     umask: 0022,",
+						"     preCommands: [],",
+						"     postCommands: [],",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> sinkfile"
+					]
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/csv_ds')]",
+				"[concat(variables('factoryId'), '/datasets/details_csv')]",
+				"[concat(variables('factoryId'), '/datasets/target_csv_ds')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/csv_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": "detai;s_df.csv",
+						"fileSystem": "deletebin"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": [
+					{
+						"name": "name",
+						"type": "String"
+					},
+					{
+						"name": "age",
+						"type": "String"
+					},
+					{
+						"name": "city",
+						"type": "String"
+					},
+					{
+						"name": "qualification",
+						"type": "String"
+					},
+					{
+						"name": "gender",
+						"type": "String"
+					}
+				]
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/details_csv')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": "details.csv",
+						"fileSystem": "deletebin"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/target_csv_ds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "practice"
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\\",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": [
+					{
+						"name": "id",
+						"type": "String"
+					},
+					{
+						"name": "firstname",
+						"type": "String"
+					},
+					{
+						"name": "lastname",
+						"type": "String"
+					},
+					{
+						"name": "age",
+						"type": "String"
+					},
+					{
+						"name": "gender",
+						"type": "String"
+					},
+					{
+						"name": "ingestion_timestamp",
+						"type": "String"
+					}
+				]
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/event trigger pipeline')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "Copy data when blob arrives in input folder",
+						"description": "This copy activity copies files from input container to output container when the file lands in input container",
+						"type": "Copy",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "BinarySource",
+								"storeSettings": {
+									"type": "AzureBlobFSReadSettings",
+									"recursive": true,
+									"deleteFilesAfterCompletion": false
+								},
+								"formatSettings": {
+									"type": "BinaryReadSettings"
+								}
+							},
+							"sink": {
+								"type": "BinarySink",
+								"storeSettings": {
+									"type": "AzureBlobFSWriteSettings"
+								}
+							},
+							"enableStaging": false
+						},
+						"inputs": [
+							{
+								"referenceName": "inputcontainereventtriggerds",
+								"type": "DatasetReference",
+								"parameters": {
+									"filename": {
+										"value": "@pipeline().parameters.filename_pl",
+										"type": "Expression"
+									}
+								}
+							}
+						],
+						"outputs": [
+							{
+								"referenceName": "outputcontainereventtrigersinkds",
+								"type": "DatasetReference",
+								"parameters": {}
+							}
+						]
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"filename_pl": {
+						"type": "String"
+					}
+				},
+				"folder": {
+					"name": "scenarios"
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/inputcontainereventtriggerds')]",
+				"[concat(variables('factoryId'), '/datasets/outputcontainereventtrigersinkds')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/inputcontainereventtriggerds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"parameters": {
+					"filename": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": {
+							"value": "@dataset().filename",
+							"type": "Expression"
+						},
+						"fileSystem": "input"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/outputcontainereventtrigersinkds')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "seriouspracticestorage_ls",
+					"type": "LinkedServiceReference",
+					"parameters": {
+						"storage_acct_name": "seriouspracticestorage"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileSystem": "output"
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/seriouspracticestorage_ls')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/Event_trigger_ip-op-details-csv')]",
+			"type": "Microsoft.DataFactory/factories/triggers",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"runtimeState": "Stopped",
+				"pipelines": [
+					{
+						"pipelineReference": {
+							"referenceName": "event trigger pipeline",
+							"type": "PipelineReference"
+						},
+						"parameters": {
+							"filename_pl": "[parameters('Event_trigger_ip-op-details-csv_properties_event trigger pipeline_parameters_filename_pl')]"
+						}
+					}
+				],
+				"type": "BlobEventsTrigger",
+				"typeProperties": {
+					"blobPathBeginsWith": "/input/blobs/details",
+					"blobPathEndsWith": ".csv",
+					"ignoreEmptyBlobs": true,
+					"scope": "[parameters('Event_trigger_ip-op-details-csv_properties_typeProperties_scope')]",
+					"events": [
+						"Microsoft.Storage.BlobCreated"
+					]
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/pipelines/event trigger pipeline')]"
+			]
+		}
+	]
+}
